@@ -44,25 +44,32 @@ def obtener_nombre_deportista(deportista_id):
 
 
 def guardar_entrenamiento(datos):
-    fecha, deportista, ejercicio, peso, series, reps, rir, volumen, rm = datos
+    (fecha, deportista, ejercicio, peso, series, reps, rir, volumen, rm,
+     duracion_minutos, rpe, carga_interna_ua) = datos
     # La columna de Supabase se llama "serie" (singular).
     registro = {
         "fecha": fecha, "deportista": deportista, "ejercicio": ejercicio,
         "peso": peso, "serie": series, "repeticiones": reps, "rir": rir,
-        "volumen": volumen, "rm_estimado": rm
+        "volumen": volumen, "rm_estimado": rm,
+        "duracion_minutos": duracion_minutos, "rpe": rpe,
+        "carga_interna_ua": carga_interna_ua
     }
     return supabase.table("entrenamientos").insert(
-    registro, returning="minimal"
-).execute()
+        registro, returning="minimal"
+    ).execute()
 
 
-def actualizar_entrenamiento(registro_id, deportista, ejercicio, peso, series, reps, rir):
+def actualizar_entrenamiento(registro_id, deportista, ejercicio, peso, series, reps, rir,
+                             duracion_minutos, rpe):
     volumen = float(peso) * int(series) * int(reps)
     rm = float(peso) * (1 + int(reps) / 30) if int(reps) <= 12 else None
+    carga_interna_ua = int(duracion_minutos) * float(rpe)
     cambios = {
         "deportista": deportista, "ejercicio": ejercicio, "peso": float(peso),
         "serie": int(series), "repeticiones": int(reps), "rir": int(rir),
-        "volumen": volumen, "rm_estimado": rm
+        "volumen": volumen, "rm_estimado": rm,
+        "duracion_minutos": int(duracion_minutos), "rpe": float(rpe),
+        "carga_interna_ua": carga_interna_ua
     }
     return supabase.table("entrenamientos").update(cambios).eq("id", int(registro_id)).execute()
 
@@ -73,18 +80,21 @@ def eliminar_entrenamiento(registro_id):
 
 def obtener_historial():
     r = supabase.table("entrenamientos").select(
-        "id,fecha,deportista,ejercicio,peso,serie,repeticiones,rir,volumen,rm_estimado"
+        "id,fecha,deportista,ejercicio,peso,serie,repeticiones,rir,volumen,rm_estimado,duracion_minutos,rpe,carga_interna_ua"
     ).order("fecha", desc=True).order("id", desc=True).execute()
     filas = r.data or []
     columnas = ["ID", "Fecha", "Deportista", "Ejercicio", "Peso (kg)", "Series",
-                "Repeticiones", "RIR", "Volumen (kg)", "1RM estimado (kg)"]
+                "Repeticiones", "RIR", "Volumen (kg)", "1RM estimado (kg)",
+                "Duración (min)", "RPE", "Carga interna (UA)"]
     if not filas:
         return pd.DataFrame(columns=columnas)
     return pd.DataFrame(filas).rename(columns={
         "id": "ID", "fecha": "Fecha", "deportista": "Deportista",
         "ejercicio": "Ejercicio", "peso": "Peso (kg)", "serie": "Series",
         "repeticiones": "Repeticiones", "rir": "RIR", "volumen": "Volumen (kg)",
-        "rm_estimado": "1RM estimado (kg)"
+        "rm_estimado": "1RM estimado (kg)",
+        "duracion_minutos": "Duración (min)", "rpe": "RPE",
+        "carga_interna_ua": "Carga interna (UA)"
     })
 
 
@@ -154,6 +164,8 @@ try:
                 series = st.number_input("Series", min_value=1, max_value=20, value=3, step=1)
                 reps = st.number_input("Repeticiones por serie", min_value=1, max_value=100, value=10, step=1)
                 rir = st.selectbox("RIR", [0, 1, 2, 3, 4, 5])
+                duracion_minutos = st.number_input("Duración de este ejercicio (min)", min_value=1, max_value=300, value=15, step=1)
+                rpe = st.slider("Esfuerzo percibido (RPE 0-10)", min_value=0.0, max_value=10.0, value=7.0, step=0.5)
                 guardar = st.form_submit_button("Guardar entrenamiento")
             if guardar:
                 ejercicio = ejercicio_otro.strip() if ejercicio_op == "Otro" else ejercicio_op
@@ -164,11 +176,14 @@ try:
                 else:
                     volumen = float(peso) * int(series) * int(reps)
                     rm = float(peso) * (1 + int(reps) / 30) if int(reps) <= 12 else None
+                    carga_interna_ua = int(duracion_minutos) * float(rpe)
                     try:
                         guardar_entrenamiento((datetime.now().isoformat(timespec="seconds"),
                             deportista, ejercicio, float(peso), int(series), int(reps),
-                            int(rir), volumen, rm))
-                        st.success(f"Entrenamiento guardado en Supabase. Volumen: {volumen:,.1f} kg" +
+                            int(rir), volumen, rm, int(duracion_minutos), float(rpe),
+                            carga_interna_ua))
+                        st.success(f"Entrenamiento guardado. Volumen: {volumen:,.1f} kg | " +
+                                   f"Carga interna: {carga_interna_ua:,.1f} UA" +
                                    (f" | 1RM estimado: {rm:.1f} kg" if rm is not None else ""))
                     except APIError as e:
                         st.error(f"Supabase no pudo guardar el entrenamiento: {e}")
@@ -293,6 +308,12 @@ try:
                 nuevas_series = st.number_input("Series", min_value=1, max_value=20, value=int(fila["Series"]))
                 nuevas_reps = st.number_input("Repeticiones", min_value=1, max_value=100, value=int(fila["Repeticiones"]))
                 nuevo_rir = st.selectbox("RIR", [0, 1, 2, 3, 4, 5], index=int(fila["RIR"]))
+                duracion_actual = fila.get("Duración (min)")
+                duracion_actual = 15 if pd.isna(duracion_actual) else int(duracion_actual)
+                rpe_actual = fila.get("RPE")
+                rpe_actual = 7.0 if pd.isna(rpe_actual) else float(rpe_actual)
+                nueva_duracion = st.number_input("Duración (min)", min_value=1, max_value=300, value=duracion_actual, step=1)
+                nuevo_rpe = st.slider("RPE (0-10)", min_value=0.0, max_value=10.0, value=rpe_actual, step=0.5)
                 guardar_cambios = st.form_submit_button("Guardar correcciones")
             if guardar_cambios:
                 if not nuevo_ejercicio.strip():
@@ -300,7 +321,8 @@ try:
                 else:
                     try:
                         actualizar_entrenamiento(registro_id, nuevo_deportista,
-                            nuevo_ejercicio.strip(), nuevo_peso, nuevas_series, nuevas_reps, nuevo_rir)
+                            nuevo_ejercicio.strip(), nuevo_peso, nuevas_series, nuevas_reps,
+                            nuevo_rir, nueva_duracion, nuevo_rpe)
                         st.success("Registro corregido en Supabase.")
                         st.rerun()
                     except APIError as e:
@@ -320,4 +342,3 @@ except APIError as e:
 
 st.divider()
 st.caption("SetControl | Control del entrenamiento de fuerza")
-
