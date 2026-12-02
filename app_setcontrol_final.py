@@ -349,11 +349,13 @@ try:
 
                     st.subheader(f"Evolución: {etiqueta}")
 
-                    grafico = resumen.set_index("Inicio semana")["valor"]
-                    st.line_chart(
-                        grafico,
+                    st.scatter_chart(
+                        resumen,
+                        x="Semana",
+                        y="valor",
                         use_container_width=True
                     )
+
                    # Tabla comparativa entre semanas
                     st.subheader("Comparación entre semanas")
 
