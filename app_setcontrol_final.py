@@ -210,11 +210,6 @@ try:
                 ejercicio_p = st.selectbox("Ejercicio", ejercicios_p, key="prog_ejercicio")
                 hp = hp[hp["Ejercicio"] == ejercicio_p].copy()
 
-                metrica = st.selectbox(
-                    "Indicador de progresión",
-                    ["Peso máximo (kg)", "Volumen semanal (kg)", "1RM estimado máximo (kg)"],
-                    key="prog_metrica"
-                )
 
                 # La semana se define de lunes a domingo (ISO).
                 hp["Inicio semana"] = hp["Fecha_dt"].dt.to_period("W-SUN").dt.start_time
