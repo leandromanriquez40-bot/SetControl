@@ -278,7 +278,6 @@ try:
     resumen["Variación (%)"],
     errors="coerce"
 )
-
                 if not resumen.empty:
                     primero = float(resumen.iloc[0]["valor"])
                     ultimo = float(resumen.iloc[-1]["valor"])
@@ -288,19 +287,12 @@ try:
                         if primero != 0 else None
                     )
 
-                    col1, col2, col3 = st.columns(3)
+                    col1, col2, col3, col4 = st.columns(4)
 
-                    col1.metric(
-                        "Semanas registradas",
-                        len(resumen)
-                    )
-
-                    col2.metric(
-                        "Primer valor",
-                        f"{primero:,.2f}"
-                    )
-
-                    col3.metric(
+                    col1.metric("Semanas registradas", len(resumen))
+                    col2.metric("Primer valor", f"{primero:,.2f}")
+                    col3.metric("Último valor", f"{ultimo:,.2f}")
+                    col4.metric(
                         "Cambio total",
                         f"{cambio_total:+.1f}%"
                         if cambio_total is not None
@@ -314,8 +306,7 @@ try:
                         grafico,
                         use_container_width=True
                     )
-
-                    # Tabla comparativa entre semanas
+                   # Tabla comparativa entre semanas
                     st.subheader("Comparación entre semanas")
 
                     comparacion = resumen[
