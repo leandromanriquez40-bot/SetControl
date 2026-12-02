@@ -250,48 +250,153 @@ try:
                     resumen = hp.groupby(["Inicio semana", "Semana"], as_index=False)["valor"].sum()
                     etiqueta = "Carga interna semanal (UA)"
 
+                
                 resumen = resumen.sort_values("Inicio semana").reset_index(drop=True)
+
+                # Comparación semanal
+                resumen["Semana anterior"] = resumen["Semana"].shift(1)
+                resumen["Valor semana anterior"] = resumen["valor"].shift(1)
                 resumen["Cambio"] = resumen["valor"].diff()
-                resumen["Variación (%)"] = resumen["valor"].pct_change() * 100
+
+                variaciones = []
+                for i in range(len(resumen)):
+                    if i == 0:
+                        variaciones.append(None)
+                    else:
+                        anterior = resumen.iloc[i - 1]["valor"]
+                        actual = resumen.iloc[i]["valor"]
+
+                        if anterior == 0:
+                            variaciones.append(None)
+                        else:
+                            variaciones.append(
+                                ((actual - anterior) / anterior) * 100
+                            )
+
+                resumen["Variación (%)"] = variaciones
 
                 if not resumen.empty:
                     primero = float(resumen.iloc[0]["valor"])
                     ultimo = float(resumen.iloc[-1]["valor"])
-                    cambio_total = ((ultimo - primero) / primero * 100) if primero else None
+
+                    cambio_total = (
+                        ((ultimo - primero) / primero) * 100
+                        if primero != 0 else None
+                    )
+
                     col1, col2, col3 = st.columns(3)
-                    col1.metric("Semanas registradas", len(resumen))
-                    col2.metric("Primer valor", f"{primero:,.2f}")
+
+                    col1.metric(
+                        "Semanas registradas",
+                        len(resumen)
+                    )
+
+                    col2.metric(
+                        "Primer valor",
+                        f"{primero:,.2f}"
+                    )
+
                     col3.metric(
-                        "Cambio desde la primera semana",
-                        f"{cambio_total:+.1f}%" if cambio_total is not None else "No calculable"
+                        "Cambio total",
+                        f"{cambio_total:+.1f}%"
+                        if cambio_total is not None
+                        else "No calculable"
                     )
 
                     st.subheader(f"Evolución: {etiqueta}")
-                    grafico = resumen.set_index("Inicio semana")["valor"]
-                    st.line_chart(grafico, use_container_width=True)
 
-                    tabla = resumen[["Semana", "valor", "Cambio", "Variación (%)"]].copy()
+                    grafico = resumen.set_index("Inicio semana")["valor"]
+                    st.line_chart(
+                        grafico,
+                        use_container_width=True
+                    )
+
+                    # Tabla comparativa entre semanas
+                    st.subheader("Comparación entre semanas")
+
+                    comparacion = resumen[
+                        [
+                            "Semana anterior",
+                            "Semana",
+                            "Valor semana anterior",
+                            "valor",
+                            "Cambio",
+                            "Variación (%)"
+                        ]
+                    ].copy()
+
+                    comparacion = comparacion.rename(columns={
+                        "Semana": "Semana actual",
+                        "valor": etiqueta,
+                        "Cambio": "Cambio absoluto"
+                    })
+
+                    comparacion["Valor semana anterior"] = (
+                        comparacion["Valor semana anterior"].round(2)
+                    )
+
+                    comparacion[etiqueta] = (
+                        comparacion[etiqueta].round(2)
+                    )
+
+                    comparacion["Cambio absoluto"] = (
+                        comparacion["Cambio absoluto"].round(2)
+                    )
+
+                    comparacion["Variación (%)"] = (
+                        comparacion["Variación (%)"].round(2)
+                    )
+
+                    comparacion["Semana anterior"] = (
+                        comparacion["Semana anterior"].fillna("Primera semana")
+                    )
+
+                    st.dataframe(
+                        comparacion,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+                    # Tabla de progresión semanal
+                    st.subheader("Tabla de progresión semanal")
+
+                    tabla = resumen[
+                        ["Semana", "valor", "Cambio", "Variación (%)"]
+                    ].copy()
+
                     tabla = tabla.rename(columns={
                         "valor": etiqueta,
-                        "Cambio": "Cambio absoluto",
-                        "Variación (%)": "Variación (%)"
+                        "Cambio": "Cambio absoluto"
                     })
-                    tabla["Cambio absoluto"] = tabla["Cambio absoluto"].round(2)
-                    tabla["Variación (%)"] = tabla["Variación (%)"].round(2)
-                    st.subheader("Tabla de progresión semanal")
-                    st.dataframe(tabla, use_container_width=True, hide_index=True)
+
+                    tabla["Cambio absoluto"] = (
+                        tabla["Cambio absoluto"].round(2)
+                    )
+
+                    tabla["Variación (%)"] = (
+                        tabla["Variación (%)"].round(2)
+                    )
+
+                    st.dataframe(
+                        tabla,
+                        use_container_width=True,
+                        hide_index=True
+                    )
 
                     st.download_button(
                         "Descargar progresión CSV",
-                        tabla.to_csv(index=False).encode("utf-8-sig"),
-                        "setcontrol_progresion_semanal.csv",
+                        comparacion.to_csv(index=False).encode("utf-8-sig"),
+                        "setcontrol_comparacion_semanal.csv",
                         "text/csv"
                     )
+
                     st.caption(
-                        "Criterio: semanas de lunes a domingo. El peso y el 1RM se resumen "
-                        "con el máximo registrado en la semana; el volumen se suma. "
-                        "Los porcentajes comparan cada semana registrada con la anterior."
+                        "Las semanas van de lunes a domingo. "
+                        "El peso máximo y el 1RM se resumen con el máximo semanal; "
+                        "el volumen y la carga interna se suman. "
+                        "La variación compara cada semana con la anterior."
                     )
+
 
     elif pagina == "Historial":
         st.header("📊 Historial de entrenamientos")
