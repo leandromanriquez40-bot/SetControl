@@ -220,18 +220,40 @@ try:
                 hp["Inicio semana"] = hp["Fecha_dt"].dt.to_period("W-SUN").dt.start_time
                 hp["Semana"] = hp["Inicio semana"].dt.strftime("%d/%m/%Y")
 
+                metrica = st.selectbox(
+                                    "Indicador de progresión",
+                                    [
+                                        "Peso máximo (kg)",
+                                        "Volumen semanal (kg)",
+                                        "1RM estimado máximo (kg)",
+                                        "Carga interna semanal (UA)"
+                                    ],
+                                    key="prog_metrica"
+                                )
+
+                # La semana se define de lunes a domingo.
+                hp["Inicio semana"] = hp["Fecha_dt"].dt.to_period("W-SUN").dt.start_time
+                hp["Semana"] = hp["Inicio semana"].dt.strftime("%d/%m/%Y")
+
                 if metrica == "Peso máximo (kg)":
                     hp["valor"] = pd.to_numeric(hp["Peso (kg)"], errors="coerce")
                     resumen = hp.groupby(["Inicio semana", "Semana"], as_index=False)["valor"].max()
                     etiqueta = "Peso máximo (kg)"
+
                 elif metrica == "Volumen semanal (kg)":
                     hp["valor"] = pd.to_numeric(hp["Volumen (kg)"], errors="coerce")
                     resumen = hp.groupby(["Inicio semana", "Semana"], as_index=False)["valor"].sum()
                     etiqueta = "Volumen semanal (kg)"
-                else:
+
+                elif metrica == "1RM estimado máximo (kg)":
                     hp["valor"] = pd.to_numeric(hp["1RM estimado (kg)"], errors="coerce")
                     resumen = hp.groupby(["Inicio semana", "Semana"], as_index=False)["valor"].max()
                     etiqueta = "1RM estimado máximo (kg)"
+
+                else:
+                    hp["valor"] = pd.to_numeric(hp["Carga interna (UA)"], errors="coerce").fillna(0)
+                    resumen = hp.groupby(["Inicio semana", "Semana"], as_index=False)["valor"].sum()
+                    etiqueta = "Carga interna semanal (UA)"
 
                 resumen = resumen.sort_values("Inicio semana").reset_index(drop=True)
                 resumen["Cambio"] = resumen["valor"].diff()
