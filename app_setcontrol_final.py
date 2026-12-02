@@ -229,7 +229,14 @@ try:
                 y="Volumen_total",
                 use_container_width=True
             )
+            st.subheader("Peso máximo por deportista")
 
+            st.bar_chart(
+                resumen_deportistas,
+                x="Deportista",
+                y="Peso_maximo",
+                use_container_width=True
+            )
     elif pagina == "Progresión semanal":
         st.header("📈 Progresión semanal")
         st.caption("Seguimiento del rendimiento por deportista y ejercicio, agrupado por semana.")
