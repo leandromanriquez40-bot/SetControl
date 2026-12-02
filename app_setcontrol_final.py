@@ -357,7 +357,7 @@ try:
                     comparacion["Semana anterior"] = (
                         comparacion["Semana anterior"].fillna("Primera semana")
                     )
-
+                    comparacion = comparacion.fillna("—")
                     st.dataframe(
                         comparacion,
                         use_container_width=True,
