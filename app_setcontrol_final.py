@@ -100,7 +100,10 @@ def obtener_historial():
 
 st.title("💪 SetControl")
 st.caption("Sistema de control del entrenamiento de fuerza")
-pagina = st.sidebar.radio("Menú principal", ["Inicio", "Deportistas", "Registrar entrenamiento", "Progresión semanal", "Historial"])
+pagina = st.sidebar.radio(
+    "Menú principal",
+    ["Inicio", "Deportistas", "Registrar entrenamiento", "Panel de rendimiento", "Progresión semanal", "Historial"]
+)
 
 try:
     if pagina == "Inicio":
@@ -187,7 +190,37 @@ try:
                                    (f" | 1RM estimado: {rm:.1f} kg" if rm is not None else ""))
                     except APIError as e:
                         st.error(f"Supabase no pudo guardar el entrenamiento: {e}")
+    elif pagina == "Panel de rendimiento":
+        st.header("📊 Panel de rendimiento general")
 
+        h = obtener_historial()
+
+        if h.empty:
+            st.info("Todavía no hay entrenamientos registrados.")
+        else:
+            total_entrenamientos = len(h)
+            volumen_total = pd.to_numeric(h["Volumen (kg)"], errors="coerce").sum()
+            peso_maximo = pd.to_numeric(h["Peso (kg)"], errors="coerce").max()
+            mejor_rm = pd.to_numeric(h["1RM estimado (kg)"], errors="coerce").max()
+            carga_total = pd.to_numeric(h["Carga interna (UA)"], errors="coerce").sum()
+
+            col1, col2, col3 = st.columns(3)
+            col1.metric("Entrenamientos", total_entrenamientos)
+            col2.metric("Volumen acumulado", f"{volumen_total:,.1f} kg")
+            col3.metric("Peso máximo", f"{peso_maximo:,.1f} kg")
+
+            col4, col5 = st.columns(2)
+            col4.metric("Mejor 1RM estimado", f"{mejor_rm:,.1f} kg" if pd.notna(mejor_rm) else "—")
+            col5.metric("Carga interna acumulada", f"{carga_total:,.1f} UA")
+
+            st.subheader("Resumen por deportista")
+            resumen_deportistas = h.groupby("Deportista").agg(
+                Entrenamientos=("ID", "count"),
+                Volumen_total=("Volumen (kg)", "sum"),
+                Peso_maximo=("Peso (kg)", "max")
+            ).reset_index()
+
+            st.dataframe(resumen_deportistas, use_container_width=True, hide_index=True)
 
     elif pagina == "Progresión semanal":
         st.header("📈 Progresión semanal")
