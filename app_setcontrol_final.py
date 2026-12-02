@@ -343,9 +343,12 @@ try:
                         comparacion["Cambio absoluto"].round(2)
                     )
 
-                    comparacion["Variación (%)"] = (
-                        comparacion["Variación (%)"].round(2)
-                    )
+                    
+                    comparacion["Variación (%)"] = pd.to_numeric(
+                        comparacion["Variación (%)"],
+                        errors="coerce"
+                    ).round(2)
+
 
                     comparacion["Semana anterior"] = (
                         comparacion["Semana anterior"].fillna("Primera semana")
