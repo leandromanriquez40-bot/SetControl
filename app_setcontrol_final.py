@@ -355,7 +355,17 @@ try:
                         y="valor",
                         use_container_width=True
                     )
+                    st.subheader("Evolución por entrenamiento")
 
+                    sesiones = hp.sort_values("Fecha_dt").copy()
+                    sesiones["Fecha"] = sesiones["Fecha_dt"].dt.strftime("%d/%m/%Y")
+
+                    st.line_chart(
+                        sesiones,
+                        x="Fecha",
+                        y="valor",
+                        use_container_width=True
+                    )
                    # Tabla comparativa entre semanas
                     st.subheader("Comparación entre semanas")
 
