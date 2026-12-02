@@ -385,7 +385,7 @@ try:
                     )
 
                     st.dataframe(
-                        tabla,
+                        tabla.replace(["None", "none"], "—").fillna("—"),
                         use_container_width=True,
                         hide_index=True
                     )
