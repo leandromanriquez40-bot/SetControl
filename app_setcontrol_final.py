@@ -274,6 +274,10 @@ try:
                             )
 
                 resumen["Variación (%)"] = variaciones
+                resumen["Variación (%)"] = pd.to_numeric(
+    resumen["Variación (%)"],
+    errors="coerce"
+)
 
                 if not resumen.empty:
                     primero = float(resumen.iloc[0]["valor"])
