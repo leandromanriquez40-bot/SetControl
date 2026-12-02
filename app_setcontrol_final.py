@@ -221,7 +221,14 @@ try:
             ).reset_index()
 
             st.dataframe(resumen_deportistas, use_container_width=True, hide_index=True)
+            st.subheader("Volumen acumulado por deportista")
 
+            grafico_volumen = resumen_deportistas.set_index("Deportista")["Volumen_total"]
+
+            st.bar_chart(
+                grafico_volumen,
+                use_container_width=True
+            )
     elif pagina == "Progresión semanal":
         st.header("📈 Progresión semanal")
         st.caption("Seguimiento del rendimiento por deportista y ejercicio, agrupado por semana.")
