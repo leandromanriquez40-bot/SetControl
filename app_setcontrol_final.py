@@ -6,57 +6,130 @@ from postgrest.exceptions import APIError
 
 st.set_page_config(page_title="SetControl", page_icon="💪", layout="wide")
 
+# Cliente Supabase con sesión individual para cada usuario.
+supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
-supabase = create_client(
-    st.secrets["SUPABASE_URL"],
-    st.secrets["SUPABASE_KEY"]
-)
+if "access_token" not in st.session_state:
+    st.session_state.access_token = None
+if "refresh_token" not in st.session_state:
+    st.session_state.refresh_token = None
+if "user_id" not in st.session_state:
+    st.session_state.user_id = None
+
+# Restaurar la sesión autenticada en cada actualización de Streamlit.
+if st.session_state.access_token and st.session_state.refresh_token:
+    try:
+        supabase.auth.set_session(st.session_state.access_token, st.session_state.refresh_token)
+    except Exception:
+        st.session_state.access_token = None
+        st.session_state.refresh_token = None
+        st.session_state.user_id = None
+
+
+def pantalla_acceso():
+    st.title("💪 SetControl")
+    st.subheader("Acceso a tu cuenta")
+    pestaña_login, pestaña_registro = st.tabs(["Iniciar sesión", "Crear cuenta"])
+
+    with pestaña_login:
+        with st.form("formulario_inicio_sesion"):
+            correo = st.text_input("Correo electrónico", key="login_correo")
+            clave = st.text_input("Contraseña", type="password", key="login_clave")
+            entrar = st.form_submit_button("Iniciar sesión", use_container_width=True)
+        if entrar:
+            try:
+                respuesta = supabase.auth.sign_in_with_password({"email": correo.strip(), "password": clave})
+                sesion = respuesta.session
+                usuario = respuesta.user
+                if sesion and usuario:
+                    st.session_state.access_token = sesion.access_token
+                    st.session_state.refresh_token = sesion.refresh_token
+                    st.session_state.user_id = usuario.id
+                    st.rerun()
+                else:
+                    st.error("No se inició la sesión. Revisa tu correo y confirma la cuenta.")
+            except Exception as e:
+                st.error("No se pudo iniciar sesión. Revisa el correo, la contraseña y la confirmación del correo electrónico.")
+
+    with pestaña_registro:
+        with st.form("formulario_crear_cuenta"):
+            nuevo_correo = st.text_input("Correo electrónico", key="registro_correo")
+            nueva_clave = st.text_input("Contraseña (mínimo 6 caracteres)", type="password", key="registro_clave")
+            repetir_clave = st.text_input("Repite la contraseña", type="password")
+            crear = st.form_submit_button("Crear cuenta", use_container_width=True)
+        if crear:
+            if not nuevo_correo.strip() or len(nueva_clave) < 6:
+                st.warning("Escribe un correo válido y una contraseña de al menos 6 caracteres.")
+            elif nueva_clave != repetir_clave:
+                st.warning("Las contraseñas no coinciden.")
+            else:
+                try:
+                    respuesta = supabase.auth.sign_up({"email": nuevo_correo.strip(), "password": nueva_clave})
+                    if respuesta.session and respuesta.user:
+                        st.session_state.access_token = respuesta.session.access_token
+                        st.session_state.refresh_token = respuesta.session.refresh_token
+                        st.session_state.user_id = respuesta.user.id
+                        st.success("Cuenta creada correctamente.")
+                        st.rerun()
+                    else:
+                        st.success("Cuenta creada. Revisa tu correo y confirma la dirección antes de iniciar sesión.")
+                except Exception:
+                    st.error("No se pudo crear la cuenta. Comprueba si el correo ya está registrado.")
 
 
 def obtener_deportistas():
-    r = supabase.table("deportistas").select("id,nombre,fecha_registro").order("nombre").execute()
+    r = (supabase.table("deportistas").select("id,nombre,fecha_registro")
+         .eq("user_id", st.session_state.user_id).order("nombre").execute())
     return r.data or []
 
 
 def guardar_deportista(nombre):
-    existente = supabase.table("deportistas").select("id").ilike("nombre", nombre).execute()
+    existente = (supabase.table("deportistas").select("id")
+                 .eq("user_id", st.session_state.user_id).ilike("nombre", nombre).execute())
     if existente.data:
-        raise ValueError("Ese deportista ya existe.")
+        raise ValueError("Ese deportista ya existe en tu cuenta.")
     return supabase.table("deportistas").insert({
         "nombre": nombre,
-        "fecha_registro": datetime.now().strftime("%Y-%m-%d")
+        "fecha_registro": datetime.now().strftime("%Y-%m-%d"),
+        "user_id": st.session_state.user_id
     }).execute()
 
 
 def eliminar_deportista(deportista_id):
     nombre = obtener_nombre_deportista(deportista_id)
-    r = supabase.table("entrenamientos").select("id").eq("deportista", nombre).execute()
+    r = (supabase.table("entrenamientos").select("id")
+         .eq("deportista", nombre).eq("user_id", st.session_state.user_id).execute())
     cantidad = len(r.data or [])
     if cantidad:
         return False, cantidad
-    supabase.table("deportistas").delete().eq("id", deportista_id).execute()
+    (supabase.table("deportistas").delete().eq("id", deportista_id)
+     .eq("user_id", st.session_state.user_id).execute())
     return True, 0
 
 
 def obtener_nombre_deportista(deportista_id):
-    r = supabase.table("deportistas").select("nombre").eq("id", deportista_id).single().execute()
+    r = (supabase.table("deportistas").select("nombre").eq("id", deportista_id)
+         .eq("user_id", st.session_state.user_id).single().execute())
     return r.data["nombre"]
 
 
 def guardar_entrenamiento(datos):
     (fecha, deportista, ejercicio, peso, series, reps, rir, volumen, rm,
      duracion_minutos, rpe, carga_interna_ua) = datos
-    # La columna de Supabase se llama "serie" (singular).
+    # Verificar que el deportista pertenece a la cuenta activa.
+    dueño = (supabase.table("deportistas").select("id").eq("nombre", deportista)
+             .eq("user_id", st.session_state.user_id).execute())
+    if not dueño.data:
+        raise ValueError("El deportista seleccionado no pertenece a tu cuenta.")
     registro = {
         "fecha": fecha, "deportista": deportista, "ejercicio": ejercicio,
         "peso": peso, "serie": series, "repeticiones": reps, "rir": rir,
         "volumen": volumen, "rm_estimado": rm,
         "duracion_minutos": duracion_minutos, "rpe": rpe,
-        "carga_interna_ua": carga_interna_ua
+        "carga_interna_ua": carga_interna_ua,
+        "user_id": st.session_state.user_id
     }
-    return supabase.table("entrenamientos").insert(
-        registro, returning="minimal"
-    ).execute()
+    return supabase.table("entrenamientos").insert(registro, returning="minimal").execute()
 
 
 def actualizar_entrenamiento(registro_id, deportista, ejercicio, peso, series, reps, rir,
@@ -71,17 +144,20 @@ def actualizar_entrenamiento(registro_id, deportista, ejercicio, peso, series, r
         "duracion_minutos": int(duracion_minutos), "rpe": float(rpe),
         "carga_interna_ua": carga_interna_ua
     }
-    return supabase.table("entrenamientos").update(cambios).eq("id", int(registro_id)).execute()
+    return (supabase.table("entrenamientos").update(cambios).eq("id", int(registro_id))
+            .eq("user_id", st.session_state.user_id).execute())
 
 
 def eliminar_entrenamiento(registro_id):
-    return supabase.table("entrenamientos").delete().eq("id", int(registro_id)).execute()
+    return (supabase.table("entrenamientos").delete().eq("id", int(registro_id))
+            .eq("user_id", st.session_state.user_id).execute())
 
 
 def obtener_historial():
-    r = supabase.table("entrenamientos").select(
-        "id,fecha,deportista,ejercicio,peso,serie,repeticiones,rir,volumen,rm_estimado,duracion_minutos,rpe,carga_interna_ua"
-    ).order("fecha", desc=True).order("id", desc=True).execute()
+    r = (supabase.table("entrenamientos").select(
+        "id,fecha,deportista,ejercicio,peso,serie,repeticiones,rir,volumen,rm_estimado,duracion_minutos,rpe,carga_interna_ua")
+        .eq("user_id", st.session_state.user_id)
+        .order("fecha", desc=True).order("id", desc=True).execute())
     filas = r.data or []
     columnas = ["ID", "Fecha", "Deportista", "Ejercicio", "Peso (kg)", "Series",
                 "Repeticiones", "RIR", "Volumen (kg)", "1RM estimado (kg)",
@@ -92,11 +168,19 @@ def obtener_historial():
         "id": "ID", "fecha": "Fecha", "deportista": "Deportista",
         "ejercicio": "Ejercicio", "peso": "Peso (kg)", "serie": "Series",
         "repeticiones": "Repeticiones", "rir": "RIR", "volumen": "Volumen (kg)",
-        "rm_estimado": "1RM estimado (kg)",
-        "duracion_minutos": "Duración (min)", "rpe": "RPE",
-        "carga_interna_ua": "Carga interna (UA)"
+        "rm_estimado": "1RM estimado (kg)", "duracion_minutos": "Duración (min)",
+        "rpe": "RPE", "carga_interna_ua": "Carga interna (UA)"
     })
 
+
+# No mostrar datos de la aplicación hasta iniciar sesión.
+if not st.session_state.user_id:
+    pantalla_acceso()
+    st.stop()
+
+st.sidebar.success("Sesión iniciada")
+st.sidebar.button("Cerrar sesión", on_click=lambda: (supabase.auth.sign_out(),
+    st.session_state.update({"access_token": None, "refresh_token": None, "user_id": None})))
 
 st.title("💪 SetControl")
 st.caption("Sistema de control del entrenamiento de fuerza")
@@ -188,6 +272,8 @@ try:
                         st.success(f"Entrenamiento guardado. Volumen: {volumen:,.1f} kg | " +
                                    f"Carga interna: {carga_interna_ua:,.1f} UA" +
                                    (f" | 1RM estimado: {rm:.1f} kg" if rm is not None else ""))
+                    except ValueError as e:
+                        st.warning(str(e))
                     except APIError as e:
                         st.error(f"Supabase no pudo guardar el entrenamiento: {e}")
     elif pagina == "Panel de rendimiento":
