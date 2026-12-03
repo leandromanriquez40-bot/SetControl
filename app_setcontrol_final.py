@@ -6,6 +6,35 @@ from postgrest.exceptions import APIError
 
 st.set_page_config(page_title="SetControl", page_icon="💪", layout="wide")
 
+# Identidad visual profesional SetControl
+st.markdown("""
+<style>
+:root { --sc-bg:#0b1110; --sc-panel:#121c19; --sc-line:#263a32; --sc-green:#b6f34a; --sc-muted:#9aaca4; }
+.stApp { background: radial-gradient(ellipse at 12% 0%, #17291f 0%, #0b1110 42%, #090e0d 100%); color:#edf5ef; }
+[data-testid="stHeader"] { background:rgba(9,14,13,.82); }
+[data-testid="stSidebar"] { background:linear-gradient(180deg,#101b17 0%,#0b1210 100%); border-right:1px solid #263a32; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color:#dce9e1; }
+.stApp h1,.stApp h2,.stApp h3 { color:#f2f8f3; letter-spacing:-.035em; }
+.stApp h1 { font-weight:800; }
+.stCaption, [data-testid="stCaptionContainer"] { color:var(--sc-muted); }
+[data-testid="stMetric"] { background:linear-gradient(145deg,#17251f,#111a17); border:1px solid #2b4036; padding:18px 20px; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+[data-testid="stMetricLabel"] { color:#a9bbb1; }
+[data-testid="stMetricValue"] { color:var(--sc-green); font-weight:800; }
+.stButton > button, .stFormSubmitButton > button { background:var(--sc-green); color:#10170d; border:0; border-radius:10px; font-weight:750; min-height:2.7rem; transition:all .18s ease; }
+.stButton > button:hover, .stFormSubmitButton > button:hover { background:#c9ff70; color:#10170d; border:0; transform:translateY(-1px); }
+.stDownloadButton > button { border:1px solid #526d5d; color:#e8f3eb; background:#17231d; border-radius:10px; }
+[data-testid="stTabs"] button[aria-selected="true"] { color:var(--sc-green); border-bottom-color:var(--sc-green); }
+[data-testid="stDataFrame"], [data-testid="stTable"] { border:1px solid #293b33; border-radius:12px; overflow:hidden; }
+input, textarea { border-radius:9px !important; }
+[data-baseweb="select"] > div { border-radius:9px; }
+hr { border-color:#293b33; }
+[data-testid="stExpander"] { border:1px solid #293b33; border-radius:12px; background:rgba(18,28,25,.7); }
+[data-testid="stAlert"] { border-radius:12px; }
+@media (max-width: 700px) { .block-container { padding:1.1rem .85rem 2rem; } [data-testid="stMetric"] { padding:13px; } .stApp h1 { font-size:1.8rem; } }
+</style>
+""", unsafe_allow_html=True)
+
+
 # Cliente Supabase con sesión individual para cada usuario.
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
